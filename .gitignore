@@ -49,3 +49,14 @@ target/
 
 *.env
 aws-credentials*
+
+# ===== JEONSE:FE build / local run =====
+.gradle/
+build/
+out/
+.idea/
+*.iml
+.vscode/
+infra/outputs.env
+test/results/*.csv
+!gradle/wrapper/gradle-wrapper.jar

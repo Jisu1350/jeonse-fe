@@ -1,0 +1,25 @@
+# 지시서 6-1 (숫자는 여기에만)
+server.port: 8080
+spring.datasource:
+  url: ${DB_URL}            # jdbc:mysql://<rds-endpoint>:3306/jeonse
+  username: ${DB_USER}
+  password: ${DB_PASSWORD}
+internal-lb: ${INTERNAL_LB_URL}           # http://<Internal L4 DNS>
+config:
+  source: ${CONFIG_SOURCE:file}           # file | s3
+  bucket: ${CONFIG_BUCKET:}
+  path: ${CONFIG_PATH:../config}
+  reload-interval-ms: 10000
+verdict:
+  timeout-ms: 3000          # 세트 1: 3초 안에 응답 없으면 재전송
+  retry-max: 2              # 재전송 최대 2번
+confirm:
+  continue-max: 20          # 이어서 처리 반복 상한
+window:
+  base: 2                   # 세트 3: K = 2 + 연속 탈락 수
+  max: 8                    #        최대 8
+verify:
+  threads: 300
+adapter:
+  timeout-ms: 90000         # 외부 검증 최대 60초 + 여유
+management.endpoints.web.exposure.include: health

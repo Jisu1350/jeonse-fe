@@ -1,0 +1,6 @@
+# 테스트는 docker compose 의 mysql(localhost:3306)을 씁니다.  먼저: docker compose up -d mysql
+spring.datasource:
+  url: jdbc:mysql://localhost:3306/jeonse?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+  username: ${DB_USER:jeonse}
+  password: ${DB_PASSWORD:}
+internal-lb: http://localhost:9

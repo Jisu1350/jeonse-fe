@@ -1,0 +1,2 @@
+rootProject.name = 'jeonse-fe'
+include 'common', 'was', 'gateway', 'mock'

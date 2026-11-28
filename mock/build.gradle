@@ -1,0 +1,8 @@
+apply plugin: 'org.springframework.boot'
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'   // 지연을 비동기(Mono.delay)로
+}
+
+bootJar { archiveFileName = 'mock.jar' }
+jar { enabled = false }

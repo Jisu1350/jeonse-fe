@@ -1,0 +1,15 @@
+# 지시서 6-2
+server.port: 8080
+spring.datasource: { url: "${DB_URL}", username: "${DB_USER}", password: "${DB_PASSWORD}" }
+internal-lb: ${INTERNAL_LB_URL}
+registry:
+  url: ${REGISTRY_URL}      # 등기부 업체(Mock) 주소
+  rate-per-sec: 10          # 세트 2: 업체 한도 초당 10회 (토큰 버킷)
+  timeout-ms: 90000
+breaker:
+  window-size: 20           # 최근 20회 중
+  failure-threshold: 10     # 10회 실패면 열림
+  probe-interval-ms: 5000   # 열린 동안 5초마다 시험 호출
+  probe-slowdown-after-ms: 300000   # 5분 뒤에는
+  probe-interval-slow-ms: 15000     # 15초마다
+management.endpoints.web.exposure.include: health
