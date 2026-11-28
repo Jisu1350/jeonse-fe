@@ -46,3 +46,6 @@ build/
 out/
 target/
 .gradle/
+
+*.env
+aws-credentials*
