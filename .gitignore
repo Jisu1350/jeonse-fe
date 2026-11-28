@@ -22,3 +22,27 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# ===== 비밀 정보 (절대 커밋 금지) =====
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+
+# ===== AWS =====
+.aws/
+credentials
+
+# ===== IDE / OS =====
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ===== 빌드 =====
+build/
+out/
+target/
+.gradle/
