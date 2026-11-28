@@ -1,0 +1,41 @@
+plugins {
+    id 'org.springframework.boot' version '3.2.12' apply false
+    id 'io.spring.dependency-management' version '1.1.6' apply false
+}
+
+subprojects {
+    group = 'com.jeonsefe'
+    version = '0.1.0'
+
+    apply plugin: 'java'
+    apply plugin: 'io.spring.dependency-management'
+
+
+    repositories { mavenCentral() }
+
+    dependencyManagement {
+        imports { mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 17          // Java 17
+        options.compilerArgs << '-parameters'
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        // 루트의 .env(DB_PASSWORD 등)를 테스트 환경 변수로 넘김 (.env는 Git에 올리지 않음)
+        def envFile = rootProject.file('.env')
+        if (envFile.exists()) {
+            envFile.eachLine { line ->
+                def t = line.trim()
+                if (t && !t.startsWith('#') && t.contains('=')) {
+                    def i = t.indexOf('=')
+                    environment t.substring(0, i).trim(), t.substring(i + 1).trim()
+                }
+            }
+        }
+        testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat 'full' }
+    }
+}

@@ -1,0 +1,4 @@
+currentVersion: 1           # QAS5 시연 때 2로 올림
+required:
+  1: [registry, landlordTax, insurance, identity]
+  2: [registry, landlordTax, insurance, identity, buildingViolation]

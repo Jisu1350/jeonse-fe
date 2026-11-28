@@ -1,0 +1,76 @@
+# 내 PC 실행용 (지시서 12장 배치도와 비슷하게)
+#   front(80)  →  was1·was2·was3 (같은 이미지, demo 프로필)  ←  internal-lb (판정 전달 /internal/*)
+#   mysql 8.4, mock(시험용 가짜 업체, 관리 주소는 PC의 8081)
+# 처음 한 번: .env.example 을 .env 로 복사
+# 실행: docker compose up -d --build
+x-was: &was
+  build:
+    context: .
+    args: { MODULE: was }
+  image: jeonse-fe/was:local
+  environment:
+    SPRING_PROFILES_ACTIVE: demo
+    DB_URL: jdbc:mysql://mysql:3306/jeonse?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    DB_USER: ${DB_USER}
+    DB_PASSWORD: ${DB_PASSWORD}
+    INTERNAL_LB_URL: http://internal-lb
+    CONFIG_SOURCE: file
+    CONFIG_PATH: /config
+  volumes:
+    - ./config:/config:ro
+  depends_on:
+    mysql: { condition: service_healthy }
+    mock: { condition: service_started }
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: jeonse
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports: ["3306:3306"]
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/1_schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/2_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  mock:
+    build:
+      context: .
+      args: { MODULE: mock }
+    image: jeonse-fe/mock:local
+    hostname: mock
+    ports: ["8081:8080"]          # 관리 주소: curl -X POST "localhost:8081/admin/latency?min=1000&max=2000"
+
+  was1:
+    <<: *was
+    hostname: was1
+  was2:
+    <<: *was
+    hostname: was2
+  was3:
+    <<: *was
+    hostname: was3
+
+  internal-lb:                    # Internal L4 대신: /internal/* → was 3대, 실패한 서버는 5초 동안 뺌
+    image: nginx:1.27
+    hostname: internal-lb
+    volumes:
+      - ./infra/local/internal-lb.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [was1, was2, was3]
+
+  front:                          # 신청용 입구: /api/* → was 3대, PC의 80번
+    image: nginx:1.27
+    hostname: front
+    ports: ["80:80"]
+    volumes:
+      - ./infra/local/front.conf:/etc/nginx/nginx.conf:ro
+      - ./web:/usr/share/nginx/html:ro
+    depends_on: [was1, was2, was3]
