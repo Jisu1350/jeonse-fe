@@ -42,9 +42,16 @@ max_delay = max(finite) if finite else float("nan")
 avg_resent = sum(resents) / len(resents)
 ok = "합격" if (passed >= REQUIRED_PASS and total >= 20) else ("기준 미달" if total >= 20 else "진행 중(20회 미만)")
 
+fault = rows[0].get("fault") or "kill"
+target = rows[0].get("target") or "local"
+env_name = {"local": "로컬 docker-compose", "aws": "AWS"}.get(target, target)
+fault_name = {"kill": "kill(프로세스 죽임)", "pause": "pause(응답 없음)"}.get(fault, fault)
+send_failed = sum(int(r.get("send_failed") or 0) for r in rows)
+
 summary = (
-    f"QAS1 (로컬 docker-compose): {total}회 중 {passed}회 합격(기준 20회 중 {REQUIRED_PASS}회), "
-    f"회차별 최대 지연 평균 {avg_delay:.1f}초·최대 {max_delay:.1f}초, 재전송 평균 {avg_resent:.1f}건 → {ok}"
+    f"QAS1 ({env_name}, 장애 {fault_name}): {total}회 중 {passed}회 합격(기준 20회 중 {REQUIRED_PASS}회), "
+    f"회차별 최대 지연 평균 {avg_delay:.2f}초·최대 {max_delay:.2f}초, 재전송 평균 {avg_resent:.1f}건, "
+    f"전송 실패(VERDICT_SEND_FAILED) {send_failed}건 → {ok}"
 )
 
 lines = ["# QAS1 결과", "", summary, "",
@@ -103,7 +110,7 @@ for x, r in zip(runs, rows):
         ax.text(x, cap, "짝 없음", ha="center", va="bottom", fontsize=8)
 ax.set_xlabel("회차")
 ax.set_ylabel("회차별 최대 지연 (초)")
-ax.set_title(f"QAS1 확정 서버 장애 중 확정 중단 시간 ({passed}/{total} 합격)")
+ax.set_title(f"QAS1 {env_name} · {fault} : 확정 중단 시간 ({passed}/{total} 합격)")
 ax.set_xticks(runs)
 ax.legend()
 fig.tight_layout()

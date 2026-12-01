@@ -64,7 +64,7 @@ log "   준비 끝"
 log "== 1) 소스를 S3로 → WAS1에서 빌드 → jar를 S3로 (3~6분)"
 tar --exclude=./.git --exclude='./*/build' --exclude=./.gradle --exclude=./infra/.tmp \
     --exclude='*.env' --exclude='*.pem' --exclude=./docs -czf "$TMP/src.tar.gz" .
-aws s3 cp "$TMP/src.tar.gz" "s3://$BUCKET/src.tar.gz" --only-show-errors
+aws s3 cp "$(wp "$TMP/src.tar.gz")" "s3://$BUCKET/src.tar.gz" --only-show-errors
 rsh "$PUB_WAS1" "set -e; rm -rf ~/src && mkdir ~/src && cd ~/src
   aws s3 cp s3://$BUCKET/src.tar.gz . --only-show-errors && tar -xzf src.tar.gz
   sed -i 's/\r$//' gradlew && chmod +x gradlew
@@ -76,7 +76,7 @@ log "== 2) 설정(validators.yaml, policy.yaml): 주소 바꾸고 S3에도 올�
 GATEWAY_READY=0
 grep -q 'TODO: 세트 2' gateway/src/main/java/com/jeonsefe/gateway/externalgateway/CircuitBreaker.java || GATEWAY_READY=1
 sed -e "s#http://mock:8080#http://$PRIV_MOCK:8080#g" -e "s#http://MOCK:8080#http://$PRIV_MOCK:8080#g" \
-    -e "s#EXTERNAL_GATEWAY#$PRIV_GW#g" config/validators.yaml > "$TMP/validators.yaml"
+    -e "s#EXTERNAL_GATEWAY#$PRIV_GW#g" -e "s#http://gateway:8080#http://$PRIV_GW:8080#g" config/validators.yaml > "$TMP/validators.yaml"
 if [ $GATEWAY_READY = 1 ]; then
   sed -i "s#url: \"http://$PRIV_MOCK:8080/registry/check\"#url: \"http://$PRIV_GW:8080/gateway/registry\"#" "$TMP/validators.yaml"
   log "   registry → External Gateway ($PRIV_GW)"
@@ -84,8 +84,8 @@ else
   log "   !! gateway 미구현 → registry는 Mock 등기부로 바로 (임시)"
 fi
 cp config/policy.yaml "$TMP/policy.yaml"
-aws s3 cp "$TMP/validators.yaml" "s3://$BUCKET/validators.yaml" --only-show-errors
-aws s3 cp "$TMP/policy.yaml" "s3://$BUCKET/policy.yaml" --only-show-errors
+aws s3 cp "$(wp "$TMP/validators.yaml")" "s3://$BUCKET/validators.yaml" --only-show-errors
+aws s3 cp "$(wp "$TMP/policy.yaml")" "s3://$BUCKET/policy.yaml" --only-show-errors
 grep -E "registry|url" "$TMP/validators.yaml" | head -5
 
 log "== 3) Mock 서버: mock.jar 시작 + DB 스키마 적용"
