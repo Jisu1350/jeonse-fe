@@ -12,7 +12,9 @@ config:
   reload-interval-ms: 10000
 verdict:
   timeout-ms: 3000          # 세트 1: 3초 안에 응답 없으면 재전송
-  retry-max: 2              # 재전송 최대 2번
+  retry-max: 2              # 재전송 최대 2번 (아래 retry-until-ms 안이면 더 함)
+  retry-interval-ms: 500    # 12/1 추가: 재전송 사이 간격 (AWS에서 즉시 502로 재전송이 10ms 안에 소진되던 문제)
+  retry-until-ms: 15000     # 12/1 추가: 판정 저장 뒤 이 시간까지는 재전송 (QAS1 기준 20초 안, ALB가 죽은 서버를 빼는 데 약 10초)
 confirm:
   continue-max: 20          # 이어서 처리 반복 상한
 window:

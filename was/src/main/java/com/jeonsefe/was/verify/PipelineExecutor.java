@@ -53,6 +53,8 @@ public class PipelineExecutor {
     private final String configPath;
     private final Duration verdictTimeout;
     private final int retryMax;
+    private final long retryIntervalMs;
+    private final long retryUntilMs;
     private final String server = hostname();
     /** 등기부 보류 결과를 이어서 처리할 스레드 (verify.threads). gateway가 결과를 보내면 바로 200을 주고 뒤에서 남은 단계를 돈다. */
     private final ThreadPoolExecutor registryResultPool;
@@ -68,6 +70,8 @@ public class PipelineExecutor {
                             @Value("${config.path}") String configPath,
                             @Value("${verdict.timeout-ms}") long verdictTimeoutMs,
                             @Value("${verdict.retry-max}") int retryMax,
+                            @Value("${verdict.retry-interval-ms}") long retryIntervalMs,
+                            @Value("${verdict.retry-until-ms}") long retryUntilMs,
                             @Value("${verify.threads}") int threads) {
         this.adapter = adapter;
         this.applicationDao = applicationDao;
@@ -77,6 +81,8 @@ public class PipelineExecutor {
         this.configPath = configPath;
         this.verdictTimeout = Duration.ofMillis(verdictTimeoutMs);
         this.retryMax = retryMax;
+        this.retryIntervalMs = retryIntervalMs;
+        this.retryUntilMs = retryUntilMs;
         AtomicInteger seq = new AtomicInteger();
         this.registryResultPool = new ThreadPoolExecutor(threads, threads, 60L, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(),
@@ -140,7 +146,11 @@ public class PipelineExecutor {
         body.put("applicationId", app.getApplicationId());
         body.put("verdict", verdict.name());
 
-        for (int attempt = 0; attempt <= retryMax; attempt++) {
+        // 12/1 AWS QAS1 kill에서 발견: 죽은 WAS는 ALB가 502를 즉시 돌려줘서 재전송 2번이 10ms 안에 모두 죽은 서버로 감
+        // (ALB가 헬스체크로 빼기 전 약 10초 동안). → 재전송 사이에 verdict.retry-interval-ms를 두고,
+        //   retry-max번을 넘어도 판정 저장 뒤 verdict.retry-until-ms까지는 계속 재전송 (QAS1 기준 20초 안)
+        long start = System.currentTimeMillis();
+        for (int attempt = 0; ; attempt++) {
             try {
                 webClient.post().uri(internalLb + "/internal/verdicts")
                         .bodyValue(body)
@@ -150,9 +160,12 @@ public class PipelineExecutor {
                         .block();
                 return;
             } catch (RuntimeException e) {
-                if (attempt < retryMax) {
-                    event("VERDICT_RESENT", app, "attempt=" + (attempt + 1) + " reason=" + reason(e));
+                long elapsed = System.currentTimeMillis() - start;
+                if (attempt >= retryMax && elapsed + retryIntervalMs >= retryUntilMs) {
+                    break;
                 }
+                event("VERDICT_RESENT", app, "attempt=" + (attempt + 1) + " reason=" + reason(e));
+                sleepQuietly(retryIntervalMs);
             }
         }
         // 판정은 이미 저장돼 있어 다음 판정의 continueFrom이 이어서 처리함
@@ -329,6 +342,14 @@ public class PipelineExecutor {
     private void event(String type, Application app, String extra) {
         log.info("EVENT {} at={} server={} app={} listing={} {}",
                 type, System.currentTimeMillis(), server, app.getApplicationId(), app.getListingId(), extra);
+    }
+
+    private static void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String hostname() {
