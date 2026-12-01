@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# QAS1 (확정 서버 장애 중 확정 유지) - 로컬 docker-compose 시험
+# QAS1 (확정 서버 장애 중 확정 유지)
 # 사용: bash test/qas1_run.sh N      (N회 반복, 기본 1)
-# 결과: test/results/qas1_<날짜시각>.csv  + 회차별 EVENT 로그 폴더
+#   FAULT=kill|pause  (기본 kill)  kill = 프로세스 죽이기(연결 거부) / pause = 멈추기(응답만 없음 → 3초 타임아웃 경로)
+#   TARGET=local|aws  (기본 local) local = docker-compose / aws = Mock 서버(Test Node) 안에서 실행 (~/outputs.env 읽음)
+#   예) FAULT=pause bash test/qas1_run.sh 1
+#       AWS는 내 PC에서: bash infra/aws_run.sh "qas1:kill:20"   (Mock 서버에서 nohup으로 돎)
+# 결과: <RESULTS_DIR, 기본 test/results>/qas1_<fault>_<target>_<날짜시각>.csv  + 회차별 EVENT 로그 폴더
 set -u
 export MSYS_NO_PATHCONV=1   # Git Bash/MSYS에서 경로 자동 변환 끄기
 
@@ -24,13 +28,24 @@ MOCK_URL="http://localhost:8081"
 # ==================================================
 
 N="${1:-1}"
+FAULT="${FAULT:-kill}"
+TARGET="${TARGET:-local}"
+case "$FAULT" in kill|pause) ;; *) echo "FAULT는 kill 또는 pause"; exit 1;; esac
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p test/results
+if [ "$TARGET" = aws ]; then
+  # Mock 서버(Test Node)에서 실행: deploy.sh가 만든 ~/outputs.env (RDS, 사설 IP, ALB 주소)
+  [ -f "$HOME/outputs.env" ] || { echo "~/outputs.env 없음: Mock 서버에서 실행하세요 (bash infra/aws_run.sh)"; exit 1; }
+  set -a; . "$HOME/outputs.env"; set +a
+  FRONT_URL="http://${ALB_EXT_DNS}"
+  MOCK_URL="http://localhost:8080"
+fi
+RESULTS_DIR="${RESULTS_DIR:-test/results}"
+mkdir -p "$RESULTS_DIR"
 STAMP=$(date +%Y%m%d_%H%M%S)
-CSV="test/results/qas1_${STAMP}.csv"
-LOGDIR="test/results/qas1_${STAMP}_logs"
+CSV="${RESULTS_DIR}/qas1_${FAULT}_${TARGET}_${STAMP}.csv"
+LOGDIR="${RESULTS_DIR}/qas1_${FAULT}_${TARGET}_${STAMP}_logs"
 mkdir -p "$LOGDIR"
-echo "run,killed_was,t0,verdicts_in_window,max_delay_s,resent_count,unmatched,pass" > "$CSV"
+echo "run,killed_was,t0,verdicts_in_window,max_delay_s,resent_count,unmatched,pass,fault,target,send_failed" > "$CSV"
 
 # python 찾기 (Windows는 python3가 가짜 바로가기인 경우가 있어서 실제로 실행해 봄)
 PY=""
@@ -41,10 +56,40 @@ if [ -z "$PY" ]; then echo "python을 찾을 수 없습니다. python을 설치�
 
 now_ms() { date +%s%3N; }
 
-# mysql 컨테이너 안에서 SQL 실행 (비밀번호·DB 이름은 컨테이너 환경변수에서 읽음)
+# SQL 실행: local = mysql 컨테이너 안 / aws = RDS (Mock 서버의 mysql 클라이언트)
 sql() {
-  docker compose exec -T mysql sh -c 'exec mysql --force -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' 2>&1 \
-    | grep -v "Using a password"
+  if [ "$TARGET" = aws ]; then
+    MYSQL_PWD="$DB_PASSWORD" mysql --force -h "$RDS_ENDPOINT" -u "$DB_USER" jeonse 2>&1 | grep -v "Using a password"
+  else
+    docker compose exec -T mysql sh -c 'exec mysql --force -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' 2>&1 \
+      | grep -v "Using a password"
+  fi
+}
+
+# 장애 주입 / 되돌리기  (K = 1|2|3)
+fault_on() {
+  if [ "$TARGET" = aws ]; then bash infra/fault.sh "$1" "$FAULT" >/dev/null
+  elif [ "$FAULT" = pause ]; then docker compose pause "was$1" >/dev/null 2>&1
+  else docker compose kill "was$1" >/dev/null 2>&1; fi
+}
+fault_off() {
+  if [ "$TARGET" = aws ]; then
+    if [ "$FAULT" = pause ]; then bash infra/fault.sh "$1" resume >/dev/null; else bash infra/fault.sh "$1" start >/dev/null; fi
+  elif [ "$FAULT" = pause ]; then docker compose unpause "was$1" >/dev/null 2>&1
+  else docker compose start "was$1" >/dev/null 2>&1; fi
+}
+
+# 회차 로그 모으기 (SINCE_MS 이후 EVENT 줄)
+collect_logs() {
+  if [ "$TARGET" = aws ]; then
+    for n in 1 2 3; do
+      h=$(eval echo "\$PRIV_WAS$n")
+      ssh -i "$HOME/.ssh/jeonse-key.pem" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+        ec2-user@"$h" "grep 'EVENT ' /var/log/jeonse/was$n.log" 2>/dev/null
+    done | awk -v s="$SINCE_MS" '{ if (match($0,/at=[0-9]+/)) { t=substr($0,RSTART+3,RLENGTH-3); if (t+0>=s) print } }'
+  else
+    docker compose logs --no-log-prefix --since "$SINCE" was1 was2 was3 2>/dev/null | grep "EVENT "
+  fi
 }
 
 reset_db() {
@@ -64,7 +109,10 @@ mock() { curl -s -X POST "${MOCK_URL}$1" >/dev/null; }
 
 wait_health() {   # $1 = was1 / was2 / was3
   for _ in $(seq 1 90); do
-    if docker compose exec -T front curl -s "http://$1:8080/actuator/health" 2>/dev/null | grep -q '"UP"'; then
+    if [ "$TARGET" = aws ]; then
+      h=$(eval echo "\$PRIV_WAS${1#was}")
+      curl -s -m 2 "http://$h:8080/actuator/health" 2>/dev/null | grep -q '"UP"' && return 0
+    elif docker compose exec -T front curl -s "http://$1:8080/actuator/health" 2>/dev/null | grep -q '"UP"'; then
       return 0
     fi
     sleep 2
@@ -91,11 +139,11 @@ load() {
   wait
 }
 
-echo "QAS1 시험 ${N}회 시작 -> ${CSV}"
+echo "QAS1 시험 ${N}회 시작 (FAULT=${FAULT}, TARGET=${TARGET}) -> ${CSV}"
 for r in $(seq 1 "$N"); do
   K=$(( (r - 1) % 3 + 1 ))
   W="was${K}"
-  echo "=== 회차 ${r}/${N}: ${W} 종료 ==="
+  echo "=== 회차 ${r}/${N}: ${W} ${FAULT} ==="
 
   # 1) 초기화
   reset_db
@@ -107,26 +155,28 @@ for r in $(seq 1 "$N"); do
 
   # 3) 부하 시작
   SINCE=$(date -u -d '5 seconds ago' +%Y-%m-%dT%H:%M:%SZ)
+  SINCE_MS=$(( $(now_ms) - 5000 ))
   load &
   LOAD_PID=$!
 
   # 4) KILL_AFTER초 뒤 T0 기록 + WAS 죽이기
   sleep "$KILL_AFTER"
   T0=$(now_ms)
-  docker compose kill "$W" >/dev/null 2>&1
+  fault_on "$K"
 
   # 5) 관찰
   sleep "$OBSERVE"
 
   # 6) 로그 수집 + 계산
   LOG="${LOGDIR}/run${r}_${W}.log"
-  docker compose logs --no-log-prefix --since "$SINCE" was1 was2 was3 2>/dev/null | grep "EVENT " > "$LOG"
+  collect_logs > "$LOG"
   ROW=$("$PY" test/qas1_calc.py "$LOG" "$T0" "$WINDOW" "$OBSERVE" "$LIMIT_S")
-  echo "${r},${W},${T0},${ROW}" >> "$CSV"
-  echo "  결과: verdicts,max_delay_s,resent,unmatched,pass = ${ROW}"
+  SF=$(grep -c "EVENT VERDICT_SEND_FAILED" "$LOG" || true)
+  echo "${r},${W},${T0},${ROW},${FAULT},${TARGET},${SF}" >> "$CSV"
+  echo "  결과: verdicts,max_delay_s,resent,unmatched,pass = ${ROW}, send_failed=${SF}"
 
   # 7) WAS 살리기, 부하 끝 대기, 남은 검증 정리
-  docker compose start "$W" >/dev/null 2>&1
+  fault_off "$K"
   wait "$LOAD_PID" 2>/dev/null
   if [ "$r" -lt "$N" ]; then
     echo "  다음 회차 전 ${DRAIN}초 대기 (남은 검증 정리)"
