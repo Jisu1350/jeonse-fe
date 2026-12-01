@@ -27,6 +27,9 @@ run() {
   fi
 }
 
+# Windows용 aws.exe에 넘길 파일 경로 (Git Bash의 /c/dev/... → C:\dev\...)
+wp() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
+
 log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
 
 # outputs.env 읽기/쓰기
