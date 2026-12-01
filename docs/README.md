@@ -35,3 +35,8 @@
 | 파일 | EA 그림 이름 |
 |---|---|
 | deployment.png | 배치도 |
+
+## Test (views/4_test, 1장)
+| 파일 | EA 그림 이름 |
+|---|---|
+| test_quality.png | 품질 테스트 |
