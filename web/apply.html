@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>JEONSE:FE 전세 가계약 신청</title>
+<style>
+  body{font-family:sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#222}
+  h1{font-size:22px} label{display:block;margin:12px 0 4px} input{padding:8px;width:200px;font-size:16px}
+  button{margin-top:16px;padding:10px 20px;font-size:16px;cursor:pointer}
+  #out{margin-top:20px;padding:12px;background:#f3f4f6;border-radius:6px;white-space:pre-wrap;min-height:20px}
+  small{color:#666}
+</style>
+</head>
+<body>
+<h1>전세 가계약 신청</h1>
+<small>(시연용: 로그인 대신 사용자 번호를 직접 입력 — 지시서 11-4 임시)</small>
+<label>매물 번호</label><input id="listing" type="number" value="7">
+<label>사용자 번호</label><input id="user" type="number" value="1">
+<br><button onclick="apply()">신청하기</button>
+<button onclick="applyMany()">11건 연속 신청 (시연)</button>
+<div id="out"></div>
+<script>
+const out = document.getElementById('out');
+async function send(listingId, user) {
+  const r = await fetch('/api/applications', {method:'POST',
+    headers:{'Content-Type':'application/json','X-Demo-User':String(user)},
+    body: JSON.stringify({listingId})});
+  return r.json();
+}
+async function apply() {
+  const l = +document.getElementById('listing').value, u = +document.getElementById('user').value;
+  try { const j = await send(l, u);
+    out.innerHTML = `접수번호 <b>${j.receiptNo}</b> (신청 번호 ${j.applicationId})<br><a href="result.html?id=${j.applicationId}">결과 보기</a>`;
+  } catch (e) { out.textContent = '오류: ' + e; }
+}
+async function applyMany() {
+  const l = +document.getElementById('listing').value; let lines = [];
+  for (let u = 1; u <= 11; u++) {
+    try { const j = await send(l, u);
+      lines.push(`사용자 ${u} → 접수번호 ${j.receiptNo}  <a href="result.html?id=${j.applicationId}">결과</a>`);
+    } catch (e) { lines.push(`사용자 ${u} → 오류 ${e}`); }
+    out.innerHTML = lines.join('<br>');
+  }
+}
+</script>
+</body>
+</html>
