@@ -1,9 +1,7 @@
-# 임시: 세트 2 구현 전
-#   오늘(11/28)은 External Gateway가 없어서 registry를 Mock 등기부(/registry/check)로 바로 보냄.
-#   세트 2(gateway)를 만들면 url을 http://EXTERNAL_GATEWAY:8080/gateway/registry 로 되돌린다 (지시서 6-3).
-#   로컬 docker-compose에서는 MOCK → mock (컨테이너 이름)
+# 지시서 6-3. registry는 External Gateway(세트 2)를 거친다.
+#   로컬 docker-compose: gateway / mock (컨테이너 이름). AWS는 deploy.sh가 주소를 바꿔 넣음.
 steps:
-  - { name: registry,    url: "http://mock:8080/registry/check",         dependsOn: "",       passRule: "verdict == PASS", sinceVersion: 1 }
+  - { name: registry,    url: "http://gateway:8080/gateway/registry",    dependsOn: "",       passRule: "verdict == PASS", sinceVersion: 1 }
   - { name: landlordTax, url: "http://mock:8080/verify/landlord-tax",    dependsOn: registry, passRule: "result == OK",   sinceVersion: 1 }
   - { name: insurance,   url: "http://mock:8080/verify/insurance",       dependsOn: registry, passRule: "result == OK",   sinceVersion: 1 }
   - { name: identity,    url: "http://mock:8080/verify/identity",        dependsOn: registry, passRule: "result == OK",   sinceVersion: 1 }

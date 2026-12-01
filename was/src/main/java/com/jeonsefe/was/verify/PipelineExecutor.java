@@ -14,6 +14,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -50,6 +54,8 @@ public class PipelineExecutor {
     private final Duration verdictTimeout;
     private final int retryMax;
     private final String server = hostname();
+    /** 등기부 보류 결과를 이어서 처리할 스레드 (verify.threads). gateway가 결과를 보내면 바로 200을 주고 뒤에서 남은 단계를 돈다. */
+    private final ThreadPoolExecutor registryResultPool;
 
     private volatile List<ValidatorStep> steps = Collections.emptyList();
     private volatile long loadedMtime = -1L;
@@ -61,7 +67,8 @@ public class PipelineExecutor {
                             @Value("${config.source}") String configSource,
                             @Value("${config.path}") String configPath,
                             @Value("${verdict.timeout-ms}") long verdictTimeoutMs,
-                            @Value("${verdict.retry-max}") int retryMax) {
+                            @Value("${verdict.retry-max}") int retryMax,
+                            @Value("${verify.threads}") int threads) {
         this.adapter = adapter;
         this.applicationDao = applicationDao;
         this.webClient = webClientBuilder.build();
@@ -70,6 +77,15 @@ public class PipelineExecutor {
         this.configPath = configPath;
         this.verdictTimeout = Duration.ofMillis(verdictTimeoutMs);
         this.retryMax = retryMax;
+        AtomicInteger seq = new AtomicInteger();
+        this.registryResultPool = new ThreadPoolExecutor(threads, threads, 60L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(),
+                r -> {
+                    Thread t = new Thread(r, "registry-result-" + seq.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                });
+        this.registryResultPool.allowCoreThreadTimeOut(true);
     }
 
     // ───────────── 실행 ─────────────
@@ -89,11 +105,14 @@ public class PipelineExecutor {
             log.info("등기부 결과 무시 app={} verdict={} (진행 중 아님)", applicationId, verdict);
             return;
         }
-        if (verdict == Verdict.FAIL) {
-            saveAndSend(app, Verdict.FAIL);
-            return;
-        }
-        runFrom(app, 1);   // registry는 항상 첫 단계 → 다음 단계부터
+        // 남은 단계(업체 3종, 각 40~60초)는 뒤에서 돈다. 여기서 기다리면 gateway의 전달이 내부 LB 타임아웃(60초)에 걸려 재전송 → 같은 신청이 두 번 돈다.
+        registryResultPool.execute(() -> {
+            if (verdict == Verdict.FAIL) {
+                saveAndSend(app, Verdict.FAIL);
+                return;
+            }
+            runFrom(app, 1);   // registry는 항상 첫 단계 → 다음 단계부터
+        });
     }
 
     private void runFrom(Application app, int startIndex) {
