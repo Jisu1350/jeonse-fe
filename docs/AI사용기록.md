@@ -7,3 +7,13 @@
   1. Docker 빌드 시 was·mock이 동시에 Gradle 캐시를 잡아 실패 → 캐시 `sharing=locked`
   2. nginx upstream 이름 `was_servers`의 `_`를 Tomcat이 Host 헤더로 거절(400) → 이름 변경. **지시서 8장(AWS)에도 같은 문제가 있어 같이 고침** (발표 "만들어 보니" 재료)
 - 별도 AI 검토에서 "부하를 한 번에 넣으면 WAS를 죽일 때 잴 판정이 안 남는다"는 지적을 받아 QAS1 부하 방식을 인수인계에 적음.
+
+## 12/1 (AWS, 아영)
+- AI(Claude)에게 지시서 12장(배치도 표)을 주고 `infra/create.sh·deploy.sh·destroy.sh·fault.sh·aws_run.sh`를 작성하게 함. 맨 위 주석에 리소스 표를 넣게 해서 **DRY_RUN(미리보기) 출력을 배치도와 한 줄씩 비교**함.
+- 사람이 실제 계정에서 돌려 보니 AI가 미리 몰랐던 문제 4개 → 오류 메시지를 AI에게 주고 고침.
+  1. 계정에 **기본 VPC가 없음** → DRY_RUN에서 `None`으로 발견 (요금 나오기 전) → `create-default-vpc`
+  2. AWS는 **보안 그룹 이름이 `sg-`로 시작하면 거부** → 지시서 이름은 Name 태그로, 그룹 이름은 `jeonse-…`
+  3. Windows Git Bash에서 **aws.exe가 `/c/dev/…` 경로를 못 읽음** → `cygpath -w`
+  4. Git Bash 창이 멈추자 스크립트도 멈춤 → "이미 있으면 건너뛰기"로 만들어 둬서 다시 실행만으로 이어감
+- 결과가 예상(AWS가 더 느림)과 반대(AWS kill 0.19초 < 로컬 1.1초)로 나와 **로그의 재전송 이유(http502)로 원인을 확인**함: AWS는 프로세스만 죽어 연결이 즉시 거부됨, 로컬은 컨테이너가 사라져 1초 연결 타임아웃. → "결과가 좋아도 왜 좋은지 확인"
+- 측정은 AI 제안대로 **Test Node(Mock 서버) 안에서 nohup**으로 돌려 PC·와이파이와 무관하게 함.

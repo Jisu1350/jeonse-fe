@@ -60,3 +60,6 @@ out/
 infra/outputs.env
 test/results/*.csv
 !gradle/wrapper/gradle-wrapper.jar
+
+# AWS 스크립트 임시 파일
+infra/.tmp/

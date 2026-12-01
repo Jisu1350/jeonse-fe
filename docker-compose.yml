@@ -1,6 +1,7 @@
 # 내 PC 실행용 (지시서 12장 배치도와 비슷하게)
 #   front(80)  →  was1·was2·was3 (같은 이미지, demo 프로필)  ←  internal-lb (판정 전달 /internal/*)
 #   mysql 8.4, mock(시험용 가짜 업체, 관리 주소는 PC의 8081)
+#   gateway(세트 2 등기부 차단기, PC의 8082) → mock 등기부
 # 처음 한 번: .env.example 을 .env 로 복사
 # 실행: docker compose up -d --build
 x-was: &was
@@ -48,6 +49,23 @@ services:
     image: jeonse-fe/mock:local
     hostname: mock
     ports: ["8081:8080"]          # 관리 주소: curl -X POST "localhost:8081/admin/latency?min=1000&max=2000"
+
+  gateway:                        # External Gateway (세트 2): WAS → gateway → Mock 등기부. 확인용으로 PC의 8082
+    build:
+      context: .
+      args: { MODULE: gateway }
+    image: jeonse-fe/gateway:local
+    hostname: gateway
+    ports: ["8082:8080"]          # curl -X POST localhost:8082/gateway/registry -H "Content-Type: application/json" -d '{"applicationId":1,"receiptNo":1}'
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/jeonse?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REGISTRY_URL: http://mock:8080/registry/check
+      INTERNAL_LB_URL: http://internal-lb
+    depends_on:
+      mysql: { condition: service_healthy }
+      mock: { condition: service_started }
 
   was1:
     <<: *was
