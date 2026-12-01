@@ -32,21 +32,32 @@ DRAIN_S=60             # 회차 사이: 남은 검증을 빨리 끝내도록 지
 N="${1:-1}"
 TARGET="${TARGET:-local}"
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p test/results
+RESULTS_DIR="${RESULTS_DIR:-test/results}"   # AWS(aws_run.sh)에서는 ~/results
+mkdir -p "$RESULTS_DIR"
 STAMP=$(date +%Y%m%d_%H%M%S)
-CSV="test/results/qas2_${TARGET}_${STAMP}.csv"
-TMP="test/results/qas2_${TARGET}_${STAMP}_tmp"
+CSV="${RESULTS_DIR}/qas2_${TARGET}_${STAMP}.csv"
+TMP="${RESULTS_DIR}/qas2_${TARGET}_${STAMP}_tmp"
 mkdir -p "$TMP"
 
 if [ "$TARGET" = "aws" ]; then
   # infra/outputs.env에 필요한 값: GATEWAY_URL(예 http://10.0.1.23:8080), DB_HOST, DB_USER, DB_PASSWORD
   # Mock 서버 안에서 돌기 때문에 Mock은 localhost
-  set -a; . infra/outputs.env; set +a
+  if [ -f "$HOME/outputs.env" ] && grep -q '^ON_MOCK=1' "$HOME/outputs.env"; then
+    # infra/deploy.sh가 Mock 서버에 만든 접속 정보 (GW, RDS_ENDPOINT, DB_USER, DB_PASSWORD, PRIV_GW)
+    set -a; . "$HOME/outputs.env"; set +a
+    GATEWAY_URL="${GATEWAY_URL:-$GW}"; DB_HOST="${DB_HOST:-$RDS_ENDPOINT}"
+  else
+    set -a; . infra/outputs.env; set +a
+  fi
   GW_URL="$GATEWAY_URL"
-  MOCK_URL="${MOCK_URL:-http://localhost:8080}"
+  MOCK_URL="http://localhost:8080"
   export MYSQL_PWD="$DB_PASSWORD"
   sql() { mysql -N -h "$DB_HOST" -u "$DB_USER" jeonse 2>&1 | grep -v "Using a password"; }
-  breaker_opens() { echo "NA"; }   # gateway 로그는 gateway 서버에 있음 (나중에 따로 확인)
+  breaker_opens() {   # gateway 서버 로그에서 이 회차(SINCE_MS 이후) BREAKER_OPEN 수
+    ssh -i "$HOME/.ssh/jeonse-key.pem" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+      ec2-user@"${PRIV_GW}" "grep 'EVENT BREAKER_OPEN' /var/log/jeonse/gw.log" 2>/dev/null \
+      | awk -v s="$SINCE_MS" '{ if (match($0,/at=[0-9]+/)) { t=substr($0,RSTART+3,RLENGTH-3); if (t+0>=s) n++ } } END { print n+0 }'
+  }
 else
   GW_URL="http://localhost:8082"
   MOCK_URL="http://localhost:8081"
@@ -92,6 +103,7 @@ log "QAS2 ${N}회 시작 (TARGET=${TARGET}) -> ${CSV}"
 for r in $(seq 1 "$N"); do
   log "=== 회차 ${r}/${N} ==="
   SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  SINCE_MS=$(now_ms)
 
   # 1) 초기화
   mock "/admin/reset"
