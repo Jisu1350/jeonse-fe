@@ -2,8 +2,6 @@ package com.jeonsefe.gateway.externalgateway;
 
 import java.net.InetAddress;
 import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -29,7 +27,9 @@ import reactor.netty.resources.ConnectionProvider;
 /**
  * 지시서 5-5 (세트 2, F3). 등기부 업체 앞의 차단기.
  * - request: 닫힘이고 보류가 없으면 바로 호출, 아니면 보류(WAITING)
- * - record : 최근 window-size개 중 failure-threshold개 실패면 열림 (EVENT BREAKER_OPEN)
+ * - record : 최근 보낸 window-size개 중 failure-threshold개 실패면 열림 (EVENT BREAKER_OPEN)
+ *            "최근"은 응답이 온 순서가 아니라 **보낸 순서**. 업체가 오류는 바로, 정상은 40~60초 뒤에 주면
+ *            응답 순서로 셀 때 오류만 먼저 쌓여 닫히자마자 다시 열림 (12/1 로컬 QAS2에서 발견 → 고침)
  * - probe  : 열린 동안 맨 앞 보류 1건으로 시험 호출, 성공하면 닫힘 (EVENT BREAKER_CLOSED)
  * - drain  : 닫힘이면 보류를 앞에서부터 초당 rate-per-sec로 비동기 전송
  * 등기부로 가는 모든 호출(직접, probe, drain)은 같은 토큰 버킷을 쓴다.
@@ -64,9 +64,12 @@ public class CircuitBreaker {
     private volatile long lastProbeAt;
     private volatile boolean running = true;
 
-    /** 최근 결과 (true = 성공) */
-    private final Deque<Boolean> window = new ArrayDeque<>();
-    private int windowFailures;
+    /** 최근 보낸 window-size건의 결과 (보낸 순서 번호 % window-size 자리). 0 = 아직 응답 없음, 1 = 성공, 2 = 실패 */
+    private static final byte PENDING = 0, OK = 1, FAILED = 2;
+    private final Object window = new Object();
+    private byte[] slotState;
+    private long[] slotSeq;
+    private long lastSeq;
 
     /** 토큰 버킷: 다음 토큰을 쓸 수 있는 시각 (nanoTime) */
     private final Object bucketLock = new Object();
@@ -89,6 +92,8 @@ public class CircuitBreaker {
         this.registryTimeout = Duration.ofMillis(registryTimeoutMs);
         this.tokenIntervalNanos = 1_000_000_000L / Math.max(1, ratePerSec);
         this.windowSize = windowSize;
+        this.slotState = new byte[windowSize];
+        this.slotSeq = new long[windowSize];
         this.failureThreshold = failureThreshold;
         this.probeIntervalMs = probeIntervalMs;
         this.probeSlowdownAfterMs = probeSlowdownAfterMs;
@@ -116,8 +121,9 @@ public class CircuitBreaker {
             return Verdict.WAITING;
         }
         takeToken();
+        long seq = beginSend();
         Verdict v = callBlocking(applicationId, null, receiptNo);
-        record(v != null);
+        finishSend(seq, v != null);
         if (v != null) {
             return v;
         }
@@ -125,31 +131,9 @@ public class CircuitBreaker {
         return Verdict.WAITING;
     }
 
+    /** 3장 표의 메서드: 결과 1건 기록 (지금 보낸 것으로 보고 바로 기록) */
     public void record(boolean success) {
-        boolean opened = false;
-        synchronized (window) {
-            window.addLast(success);
-            if (!success) {
-                windowFailures++;
-            }
-            while (window.size() > windowSize) {
-                if (!window.removeFirst()) {
-                    windowFailures--;
-                }
-            }
-            if (state == BreakerState.CLOSED && windowFailures >= failureThreshold) {
-                state = BreakerState.OPEN;
-                openedAt = System.currentTimeMillis();
-                lastProbeAt = openedAt;
-                opened = true;
-                log.info("EVENT BREAKER_OPEN at={} server={} failures={} window={}",
-                        openedAt, server, windowFailures, window.size());
-                clearWindow();
-            }
-        }
-        if (opened) {
-            log.info("차단기 열림: 보류 {}건", pendingRequestDao.countWaiting());
-        }
+        finishSend(beginSend(), success);
     }
 
     public boolean probe() {
@@ -191,17 +175,18 @@ public class CircuitBreaker {
                 pendingRequestDao.putBack(req.getRequestId());
                 return;
             }
+            long seq = beginSend();
             callAsync(req.getApplicationId(), req.getListingId(), req.getReceiptNo())
                     .publishOn(Schedulers.boundedElastic())
                     .subscribe(
                             v -> {
                                 pendingRequestDao.markDone(req.getRequestId());
-                                record(true);
+                                finishSend(seq, true);
                                 deliver(req.getApplicationId(), v);
                             },
                             e -> {
                                 pendingRequestDao.putBack(req.getRequestId());   // 원래 자리
-                                record(false);
+                                finishSend(seq, false);
                             });
         }
     }
@@ -328,9 +313,51 @@ public class CircuitBreaker {
         }
     }
 
+    /** 보낼 때: 보낸 순서 번호를 받고 그 자리를 "응답 없음"으로 */
+    private long beginSend() {
+        synchronized (window) {
+            long seq = ++lastSeq;
+            int i = (int) (seq % windowSize);
+            slotSeq[i] = seq;
+            slotState[i] = PENDING;
+            return seq;
+        }
+    }
+
+    /** 응답이 왔을 때: 그 건이 아직 최근 window-size건 안이면 결과를 적고, 실패 수가 기준 이상이면 열림 */
+    private void finishSend(long seq, boolean success) {
+        boolean opened = false;
+        int failures;
+        synchronized (window) {
+            int i = (int) (seq % windowSize);
+            if (slotSeq[i] == seq && slotState[i] == PENDING) {
+                slotState[i] = success ? OK : FAILED;
+            }
+            failures = 0;
+            for (byte b : slotState) {
+                if (b == FAILED) {
+                    failures++;
+                }
+            }
+            if (state == BreakerState.CLOSED && failures >= failureThreshold) {
+                state = BreakerState.OPEN;
+                openedAt = System.currentTimeMillis();
+                lastProbeAt = openedAt;
+                opened = true;
+                log.info("EVENT BREAKER_OPEN at={} server={} failures={} window={}",
+                        openedAt, server, failures, windowSize);
+                clearWindow();
+            }
+        }
+        if (opened) {
+            log.info("차단기 열림: 보류 {}건", pendingRequestDao.countWaiting());
+        }
+    }
+
+    /** 열림·닫힘이 바뀔 때 최근 기록을 비움 (window 잠금 안에서 부름) */
     private void clearWindow() {
-        window.clear();
-        windowFailures = 0;
+        java.util.Arrays.fill(slotState, PENDING);
+        java.util.Arrays.fill(slotSeq, 0L);
     }
 
     private static void sleep(long ms) {
