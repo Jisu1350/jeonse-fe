@@ -1,0 +1,2 @@
+run,killed_was,t0,verdicts_in_window,max_delay_s,resent_count,unmatched,pass,fault,target,send_failed
+1,was1,1796120434738,68,0.192,33,0,true,kill,aws,0
