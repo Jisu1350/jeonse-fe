@@ -63,3 +63,6 @@ test/results/*.csv
 
 # AWS 스크립트 임시 파일
 infra/.tmp/
+
+# QAS2 임시 id 목록
+docs/results/**/*_tmp/
