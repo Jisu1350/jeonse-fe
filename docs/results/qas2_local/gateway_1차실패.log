@@ -1,0 +1,92 @@
+gateway-1  | 
+gateway-1  |   .   ____          _            __ _ _
+gateway-1  |  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+gateway-1  | ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+gateway-1  |  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+gateway-1  |   '  |____| .__|_| |_|_| |_\__, | / / / /
+gateway-1  |  =========|_|==============|___/=/_/_/_/
+gateway-1  |  :: Spring Boot ::               (v3.2.12)
+gateway-1  | 
+gateway-1  | 2026-12-01T09:55:38.506Z  INFO 1 --- [           main] c.jeonsefe.gateway.GatewayApplication    : Starting GatewayApplication v0.1.0 using Java 17.0.21.1 with PID 1 (/app/app.jar started by root in /)
+gateway-1  | 2026-12-01T09:55:38.512Z  INFO 1 --- [           main] c.jeonsefe.gateway.GatewayApplication    : No active profile set, falling back to 1 default profile: "default"
+gateway-1  | 2026-12-01T09:55:40.684Z  INFO 1 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+gateway-1  | 2026-12-01T09:55:40.699Z  INFO 1 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+gateway-1  | 2026-12-01T09:55:40.699Z  INFO 1 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.33]
+gateway-1  | 2026-12-01T09:55:40.737Z  INFO 1 --- [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+gateway-1  | 2026-12-01T09:55:40.739Z  INFO 1 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 2086 ms
+gateway-1  | 2026-12-01T09:55:41.376Z  INFO 1 --- [           main] c.j.g.externalgateway.CircuitBreaker     : CircuitBreaker 시작: registry=http://mock:8080/registry/check internalLb=http://internal-lb state=CLOSED
+gateway-1  | 2026-12-01T09:55:41.445Z  INFO 1 --- [  breaker-drain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+gateway-1  | 2026-12-01T09:55:41.797Z  INFO 1 --- [  breaker-drain] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@64e52f13
+gateway-1  | 2026-12-01T09:55:41.798Z  INFO 1 --- [  breaker-drain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+gateway-1  | 2026-12-01T09:55:42.147Z  INFO 1 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
+gateway-1  | 2026-12-01T09:55:42.639Z  INFO 1 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path ''
+gateway-1  | 2026-12-01T09:55:42.658Z  INFO 1 --- [           main] c.jeonsefe.gateway.GatewayApplication    : Started GatewayApplication in 5.539 seconds (process running for 6.781)
+gateway-1  | 2026-12-01T10:01:09.236Z  WARN 1 --- [l-1 housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=1m57s318ms687µs377ns).
+gateway-1  | 2026-12-01T10:05:20.103Z  INFO 1 --- [nio-8080-exec-2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+gateway-1  | 2026-12-01T10:05:20.108Z  INFO 1 --- [nio-8080-exec-2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+gateway-1  | 2026-12-01T10:05:20.113Z  INFO 1 --- [nio-8080-exec-2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 4 ms
+gateway-1  | 2026-12-01T10:05:36.908Z  INFO 1 --- [nio-8080-exec-3] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=6 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:05:36.997Z  INFO 1 --- [nio-8080-exec-5] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=7 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:05:37.811Z  INFO 1 --- [oundedElastic-1] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_OPEN at=1796119537811 server=gateway failures=10 window=13
+gateway-1  | 2026-12-01T10:05:37.814Z  INFO 1 --- [oundedElastic-1] c.j.g.externalgateway.CircuitBreaker     : 차단기 열림: 보류 3건
+gateway-1  | 2026-12-01T10:05:44.567Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_CLOSED at=1796119544567 server=gateway app=6 listing=3 openMs=6756
+gateway-1  | 2026-12-01T10:20:17.748Z  WARN 1 --- [l-1 housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=1m29s699ms359µs330ns).
+gateway-1  | 2026-12-01T10:24:14.014Z  INFO 1 --- [nio-8080-exec-3] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:14.104Z  INFO 1 --- [nio-8080-exec-5] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=20 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:14.914Z  INFO 1 --- [oundedElastic-2] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_OPEN at=1796120654914 server=gateway failures=10 window=15
+gateway-1  | 2026-12-01T10:24:14.916Z  INFO 1 --- [oundedElastic-2] c.j.g.externalgateway.CircuitBreaker     : 차단기 열림: 보류 47건
+gateway-1  | 2026-12-01T10:24:20.004Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:20.017Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:25.065Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:25.078Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:30.095Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:30.108Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:35.251Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:35.260Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:40.219Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:40.232Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:45.297Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:45.309Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:50.307Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:50.318Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:24:55.336Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:24:55.345Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:00.417Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:00.429Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:05.491Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:05.500Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:10.568Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:10.578Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:15.651Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:15.670Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:20.635Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:20.644Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:25.701Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:25.714Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:30.787Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:30.804Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:35.867Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:35.876Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:40.929Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:40.938Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:46.001Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:46.014Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:25:51.103Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable: 503 Service Unavailable from POST http://mock:8080/registry/check
+gateway-1  | 2026-12-01T10:25:51.113Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:29:00.027Z  WARN 1 --- [l-1 housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=3m12s264ms129µs120ns).
+gateway-1  | 2026-12-01T10:29:00.042Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=19 : reactor.core.Exceptions$ReactiveException: java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 90000ms in 'flatMap' (and no fallback has been configured)
+gateway-1  | 2026-12-01T10:29:00.145Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=4 app=19
+gateway-1  | 2026-12-01T10:29:48.275Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_CLOSED at=1796120988275 server=gateway app=19 listing=1 openMs=333361
+gateway-1  | 2026-12-01T10:30:15.929Z  INFO 1 --- [oundedElastic-3] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_OPEN at=1796121015929 server=gateway failures=10 window=10
+gateway-1  | 2026-12-01T10:30:15.932Z  INFO 1 --- [oundedElastic-3] c.j.g.externalgateway.CircuitBreaker     : 차단기 열림: 보류 5848건
+gateway-1  | 2026-12-01T10:31:08.961Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_CLOSED at=1796121068961 server=gateway app=452 listing=12 openMs=53032
+gateway-1  | 2026-12-01T10:31:33.812Z  INFO 1 --- [oundedElastic-4] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_OPEN at=1796121093811 server=gateway failures=10 window=20
+gateway-1  | 2026-12-01T10:31:33.818Z  INFO 1 --- [oundedElastic-4] c.j.g.externalgateway.CircuitBreaker     : 차단기 열림: 보류 5891건
+gateway-1  | 2026-12-01T10:32:33.487Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_CLOSED at=1796121153487 server=gateway app=843 listing=22 openMs=59676
+gateway-1  | 2026-12-01T10:34:11.137Z  WARN 1 --- [l-1 housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=1m41s90ms958µs351ns).
+gateway-1  | 2026-12-01T10:34:11.406Z  INFO 1 --- [undedElastic-18] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_OPEN at=1796121251406 server=gateway failures=10 window=10
+gateway-1  | 2026-12-01T10:34:11.508Z  INFO 1 --- [undedElastic-18] c.j.g.externalgateway.CircuitBreaker     : 차단기 열림: 보류 5928건
+gateway-1  | 2026-12-01T10:39:54.779Z  WARN 1 --- [l-1 housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=5m13s639ms527µs994ns).
+gateway-1  | 2026-12-01T10:39:54.848Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 등기부 호출 실패 app=844 : reactor.core.Exceptions$ReactiveException: java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 90000ms in 'flatMap' (and no fallback has been configured)
+gateway-1  | 2026-12-01T10:39:55.293Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : 시험 호출 실패 request=513 app=844
+gateway-1  | 2026-12-01T10:40:52.219Z  INFO 1 --- [  breaker-probe] c.j.g.externalgateway.CircuitBreaker     : EVENT BREAKER_CLOSED at=1796121652218 server=gateway app=844 listing=22 openMs=400812
