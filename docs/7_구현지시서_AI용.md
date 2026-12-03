@@ -2,6 +2,7 @@
 
 > 이 문서는 AI 코딩 도구(Claude Code, Cursor 등)에게 그대로 줍니다.
 > 함께 줄 것: `docs/` 안의 EA 그림 PNG 20장, `JEONSE_FE_최종_QAS_상수.md`
+> **12/2 개정**: 12/1 AWS 시험으로 바뀐 것을 반영 (5-2 판정 전달, 5-5 차단기 record·결과 전달, 6-1 설정값, 2장 실제 버전). 바뀐 곳은 **[12/1]** 표시.
 > 기준: EA 모델(Runtime View, Module View, Allocation View). **이 문서와 그림이 다르면 그림이 맞습니다.** 다른 곳을 발견하면 구현하지 말고 먼저 알려 주세요.
 
 ---
@@ -46,9 +47,9 @@
 | 구분 | 사용 | 비고 |
 |---|---|---|
 | 언어 | Java 17 (Amazon Corretto 17) | |
-| 서버 | Spring Boot 3.2.x | web, jdbc, actuator. 외부 호출은 WebClient(webflux) |
+| 서버 | Spring Boot 3.2.x (**[12/1] 실제 3.2.12, Java 17.0.21.1 Corretto**) | web, jdbc, actuator. 외부 호출은 WebClient(webflux) |
 | DB | MySQL **8.4** (AWS RDS, 로컬은 Docker `mysql:8.4`) | 8.0은 RDS 지원 종료로 쓰지 않음 |
-| 입구 | Nginx (AWS: Amazon Linux 2023 기본 패키지) | 설치 후 `nginx -v` 버전을 팀에 알려 줄 것 |
+| 입구 | Nginx (AWS: Amazon Linux 2023 기본 패키지, **[12/1] 실제 1.30.7**) | 설치 후 `nginx -v` 버전을 팀에 알려 줄 것 |
 | 로그인 | Keycloak **22.0.x** | 콘솔에서 수동 설정 (11장) |
 | 설정 저장 | AWS S3 (로컬은 파일) | `validators.yaml`, `policy.yaml` |
 | 빌드 | Gradle (Kotlin DSL 또는 Groovy 중 하나) | 멀티 모듈 |
@@ -282,12 +283,14 @@ CREATE TABLE pending_request (
 4. 모두 PASS면 PASS.
 5. **판정 먼저 저장**: `applicationDao.saveVerdict(applicationId, verdict)` → 로그 `EVENT VERDICT_SAVED`
 6. **판정 전달**: `POST {internal-lb}/internal/verdicts` `{"applicationId":…, "verdict":"PASS"}`
-   - `verdict.timeout-ms`(3초) 안에 `200`이 아니면(타임아웃, 연결 거부, 5xx 모두) 재전송, 최대 `verdict.retry-max`(2)번. 재전송할 때마다 로그 `EVENT VERDICT_RESENT`
-   - 모두 실패하면 로그 `EVENT VERDICT_SEND_FAILED`만 남긴다 (판정은 이미 저장돼 있어 다음 판정의 `continueFrom`이 이어서 처리함)
+   - `verdict.timeout-ms`(3초) 안에 `200`이 아니면(타임아웃, 연결 거부, 5xx 모두) `verdict.retry-interval-ms`(0.5초) 뒤 재전송, 판정 저장 뒤 `verdict.retry-until-ms`(15초)까지 계속. 재전송할 때마다 로그 `EVENT VERDICT_RESENT`
+   - **[12/1]** 원래는 "최대 2번"이었으나, 죽은 WAS에 ALB가 502를 즉시 돌려줘 2번이 10ms 안에 같은 서버로 소진됨(AWS kill 15/20). 서버는 Internal L4가 고르므로 검증 서버는 서버를 고르지 않는다
+   - 15초까지 모두 실패하면 로그 `EVENT VERDICT_SEND_FAILED`만 남긴다 (판정은 이미 저장돼 있어 다음 판정의 `continueFrom`이 이어서 처리함)
 
 **등기부 보류 결과 (`onRegistryResult`)**
 - `app.verdict`가 `IN_PROGRESS`가 아니면 무시(로그만).
 - `FAIL`이면 5·6번(저장, 전달)으로. `PASS`면 registry 다음 단계부터 3번을 이어서 실행.
+- **[12/1]** `InternalController.receiveRegistryResult`는 **바로 200**을 주고, `onRegistryResult`는 별도 스레드에서 실행한다 (그 자리에서 다 돌면 gateway 전달이 타임아웃에 걸려 같은 신청이 두 번 돎).
 
 **`HttpVerificationAdapter.call(step, applicationId)`**
 - `app = applicationDao.findById(applicationId)` → `POST step.url` 본문 `{"applicationId", "listingId", "userId", "receiptNo"}`
@@ -378,6 +381,8 @@ record(성공 여부)
 ```
 
 **`record(success)`**: 최근 `breaker.window-size`(20)개 결과를 기억. 그중 실패가 `breaker.failure-threshold`(10)개 이상이면 `OPEN` → 로그 `EVENT BREAKER_OPEN`.
+- **[12/1] "최근 20개"는 보낸 순서로 센다.** 보낼 때 칸을 잡고(private `beginSend`) 결과가 오면 그 칸을 채운다(private `finishSend`). 응답 온 순서로 세면 정상(40~60초 뒤)보다 오류(즉시)가 먼저 쌓여, 닫힌 직후 다시 열린다.
+- 알려진 한계: 업체가 응답 없이 멈추면(90초 타임아웃) 칸이 덮인 뒤에 실패가 도착해 열리지 않는다.
 
 **`probe()`** (OPEN일 때 스케줄러가 부름): `peekFirst()`의 맨 앞 1건을 `takeNext()`로 가져와 등기부에 보낸다 (시험 호출도 실제 보류 건으로 한다).
 - 성공 → `markDone`, 결과를 WAS에 전달, `CLOSED` → 로그 `EVENT BREAKER_CLOSED` → 반환 `true`
@@ -394,7 +399,7 @@ while state == CLOSED:
       오류 → putBack(req.requestId), record(false)      // 원래 자리
 ```
 - **결과를 WAS에 전달**: `POST {internal-lb}/internal/registry-results` `{"applicationId", "verdict"}`. 실패하면 3번까지 재시도.
-- gateway가 시작될 때 `SENDING`으로 남은 건은 `WAITING`으로 되돌린다.
+- gateway가 시작될 때 `SENDING`으로 남은 건은 `WAITING`으로 되돌린다. **[12/1] 미구현** (PendingRequestDao에 메서드 필요, 3장 표 밖 → 추가하려면 먼저 그림부터)
 - 등기부로 가는 모든 호출(직접, drain, probe)은 **같은 토큰 버킷**을 쓴다.
 
 ### 5-6. 결과 조회 — ResultController, NotificationService
@@ -431,7 +436,9 @@ config:
   reload-interval-ms: 10000
 verdict:
   timeout-ms: 3000          # 세트 1: 3초 안에 응답 없으면 재전송
-  retry-max: 2              # 재전송 최대 2번
+  retry-max: 2              # 재전송 최대 2번 (아래 retry-until-ms 안이면 더 함)
+  retry-interval-ms: 500    # [12/1] 재전송 사이 0.5초
+  retry-until-ms: 15000     # [12/1] 판정 저장 뒤 15초까지는 재전송
 confirm:
   continue-max: 20          # 이어서 처리 반복 상한
 window:
@@ -508,7 +515,7 @@ required:
 ```nginx
 events {}
 http {
-  upstream was_servers {                       # WAS 서버 1·2·3 (배치도의 HTTP 8080 선 6개)
+  upstream wasservers {                        # WAS 서버 1·2·3 (배치도의 HTTP 8080 선 6개). 이름에 밑줄(_) 금지: Host 헤더로 넘어가 Tomcat이 400을 냄
     server WAS1_IP:8080 max_fails=1 fail_timeout=5s;
     server WAS2_IP:8080 max_fails=1 fail_timeout=5s;
     server WAS3_IP:8080 max_fails=1 fail_timeout=5s;
@@ -524,7 +531,7 @@ http {
     location /api/ {
       auth_request /_auth;                                       # 로그인 확인 (SSO)
       proxy_set_header Authorization $http_authorization;
-      proxy_pass http://was_servers;
+      proxy_pass http://wasservers;
     }
     location = /_auth {
       internal;
@@ -650,6 +657,7 @@ IAM 역할 `jeonse-ec2-role`: 위 버킷의 `s3:GetObject`만. WAS 3대에 붙�
 - `infra/create.sh`: 위 리소스를 AWS CLI로 만들고, 주소·IP를 `infra/outputs.env`에 저장. **이미 있으면 건너뛰기**(다시 실행해도 안전하게).
 - `infra/destroy.sh`: 전부 삭제. RDS는 최종 스냅샷 없이, S3는 비운 뒤 삭제. 마지막에 남은 리소스를 조회해 출력.
 - 두 스크립트 맨 위에 **만드는/지우는 리소스 목록을 주석으로** 쓴다 (사람이 배치도와 비교함).
+- **비용 한도: 프로젝트 전체 5만 원(최대 6만 원).** 배치도 전체를 켜면 시간당 약 0.6달러(800~900원)라 약 55~60시간만 쓸 수 있다. 그래서 테스트하는 날에만 `create.sh`, 끝나면 **그날 `destroy.sh`**. `create.sh` 실행 전에 AWS 예산 알림(2만 원, 4만 원)이 있는지 확인하는 단계를 넣는다.
 
 ### 12-4. 배포 (`infra/deploy.sh`)
 1. `./gradlew :was:bootJar :gateway:bootJar :mock:bootJar`
