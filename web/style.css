@@ -1,0 +1,152 @@
+/* JEONSE:FE 화면 스타일 — 발표 표지 느낌 (남색 + 하늘색 띠, 세리프 제목)
+   apply.html, result.html 의 <head> 안에 <link rel="stylesheet" href="style.css"> 한 줄만 추가.
+   HTML 구조(id, name, script)는 건드리지 않는다. */
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+
+:root {
+  --navy: #123E86;
+  --navy-dark: #0C2E66;
+  --sky: #7F9FCB;
+  --sky-light: #DCE6F4;
+  --text: #1F2937;
+  --muted: #6B7280;
+}
+
+/* 바탕: 위는 흰색, 아래는 표지의 하늘색 띠 */
+html {
+  min-height: 100%;
+  background:
+    linear-gradient(to bottom, #ffffff 0, #ffffff 330px, var(--sky) 330px, var(--sky) 100%);
+}
+
+/* body 자체를 가운데 흰 카드로 */
+body {
+  position: static;
+  max-width: 560px;
+  margin: 230px auto 60px;
+  padding: 36px 44px 40px;
+  background: #ffffff;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(12, 46, 102, 0.18);
+  font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  color: var(--text);
+}
+
+/* 맨 위 왼쪽 로고줄 (HTML 수정 없이 CSS로 넣음) */
+body::before {
+  content: "▥  전세 가계약신청 검증시스템";
+  position: absolute;
+  top: 34px;
+  left: 48px;
+  font-weight: 700;
+  font-size: 19px;
+  color: var(--navy);
+  letter-spacing: -0.3px;
+}
+
+/* 가운데 큰 제목 JEONSE:FE  JEONSE + SAFE */
+body::after {
+  content: "JEONSE:FE";
+  position: absolute;
+  top: 100px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 52px;
+  color: var(--navy);
+  letter-spacing: -1px;
+}
+
+/* 카드 안 제목 (전세 가계약 신청 / 결과 확인) */
+h1, h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: -0.5px;
+}
+h1 + p, h2 + p, small {
+  margin: 0 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+label {
+  display: block;
+  margin: 16px 0 6px;
+  font-family: 'Playfair Display', 'Noto Sans KR', serif;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+}
+
+input, select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-family: inherit;
+  border: 1px solid #D1D9E6;
+  border-radius: 10px;
+  background: #F8FAFD;
+  transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(18, 62, 134, 0.15);
+  background: #fff;
+}
+
+/* 버튼: 첫 번째 = 남색 알약, 나머지 = 테두리만 */
+button {
+  margin: 24px 8px 0 0;
+  padding: 12px 26px;
+  font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--navy);
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .15s, transform .05s;
+}
+button:hover { background: var(--navy-dark); border-color: var(--navy-dark); }
+button:active { transform: translateY(1px); }
+button + button {
+  color: var(--navy);
+  background: #fff;
+}
+button + button:hover { background: var(--sky-light); }
+
+/* 결과가 찍히는 회색 상자 (id/클래스 이름이 달라도 걸리도록 넓게) */
+pre, output,
+[id*="result"], [id*="Result"], [id*="out"], [id*="msg"],
+[class*="result"], [class*="out"], [class*="msg"] {
+  display: block;
+  box-sizing: border-box;
+  margin-top: 24px;
+  padding: 16px 18px;
+  min-height: 56px;
+  background: var(--sky-light);
+  border-left: 4px solid var(--navy);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+
+a { color: var(--navy); font-weight: 500; }
+
+/* 좁은 화면 */
+@media (max-width: 640px) {
+  body { margin: 200px 14px 40px; padding: 28px 22px; }
+  body::before { left: 18px; font-size: 16px; }
+  body::after { font-size: 40px; }
+}
+
